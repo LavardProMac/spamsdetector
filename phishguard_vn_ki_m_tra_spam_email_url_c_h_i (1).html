@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishGuard VN — Kiểm Tra Spam Email &amp; URL Độc Hại</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .gauge-arc {
+      transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Top Navigation -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">PhishGuard VN</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Phân tích Spam Email &amp; URL Phishing theo thời gian thực</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-api-settings" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors cursor-pointer">
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+          <span>Cấu hình API</span>
+        </button>
+        <button id="btn-export-history" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Xuất JSON</span>
+        </button>
+        <button id="btn-clear-all" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Đặt lại</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Stats Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+          <i data-lucide="scan-line" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">Đã kiểm tra</div>
+          <div id="stat-total" class="text-lg font-bold text-slate-900">0</div>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">An toàn</div>
+          <div id="stat-safe" class="text-lg font-bold text-emerald-600">0</div>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">Đáng ngờ</div>
+          <div id="stat-warn" class="text-lg font-bold text-amber-600">0</div>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">Nguy hiểm / Spam</div>
+          <div id="stat-danger" class="text-lg font-bold text-rose-600">0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Workspace Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Input Panel -->
+      <section class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Mode Tabs -->
+        <div class="flex border-b border-slate-200 bg-slate-50/70 p-1.5 gap-1">
+          <button id="tab-email" type="button" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all cursor-pointer bg-white text-indigo-600 shadow-sm">
+            <i data-lucide="mail" class="w-4 h-4"></i>
+            <span>Kiểm tra Email</span>
+          </button>
+          <button id="tab-url" type="button" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900">
+            <i data-lucide="link" class="w-4 h-4"></i>
+            <span>Kiểm tra URL</span>
+          </button>
+        </div>
+
+        <!-- Email Input Form -->
+        <div id="panel-email" class="p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Mẫu thử nhanh</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-sample-email="phishing" class="sample-email-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer">Giả mạo ngân hàng</button>
+              <button type="button" data-sample-email="lottery" class="sample-email-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors cursor-pointer">Spam trúng thưởng</button>
+              <button type="button" data-sample-email="safe" class="sample-email-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer">Email an toàn</button>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label for="email-sender" class="block text-xs font-semibold text-slate-700 mb-1">Người gửi (From) <span class="font-normal text-slate-400">— tùy chọn</span></label>
+              <input id="email-sender" type="text" placeholder="vd: Vietcombank Support <support@vietc0mbank-verify.xyz>" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all font-mono-code" />
+            </div>
+
+            <div>
+              <label for="email-subject" class="block text-xs font-semibold text-slate-700 mb-1">Tiêu đề (Subject) <span class="font-normal text-slate-400">— tùy chọn</span></label>
+              <input id="email-subject" type="text" placeholder="vd: KHẨN CẤP: Tài khoản của bạn sẽ bị khóa sau 24 giờ!" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="email-body" class="block text-xs font-semibold text-slate-700">Nội dung Email</label>
+                <span id="email-char-count" class="text-xs text-slate-400">0 ký tự</span>
+              </div>
+              <textarea id="email-body" rows="7" placeholder="Dán nội dung email cần kiểm tra vào đây (bao gồm cả các đường link nếu có)..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all resize-y leading-relaxed"></textarea>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 pt-1">
+            <button id="btn-analyze-email" type="button" class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors cursor-pointer">
+              <i data-lucide="search-check" class="w-4 h-4"></i>
+              <span>Phân tích Email</span>
+            </button>
+            <button id="btn-clear-email" type="button" class="px-3.5 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer">
+              Xóa
+            </button>
+          </div>
+        </div>
+
+        <!-- URL Input Form -->
+        <div id="panel-url" class="p-5 space-y-4 hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Mẫu thử nhanh</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-sample-url="typo" class="sample-url-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer">Giả mạo PayPal</button>
+              <button type="button" data-sample-url="ip" class="sample-url-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer">URL dạng IP</button>
+              <button type="button" data-sample-url="short" class="sample-url-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors cursor-pointer">Link rút gọn</button>
+              <button type="button" data-sample-url="safe" class="sample-url-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer">Link chính thống</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="url-input" class="block text-xs font-semibold text-slate-700 mb-1.5">Đường dẫn (URL) cần kiểm tra</label>
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <i data-lucide="globe" class="w-4 h-4"></i>
+              </div>
+              <input id="url-input" type="text" placeholder="https://example.com/login?verify=true" class="w-full pl-10 pr-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all font-mono-code" />
+            </div>
+            <p class="mt-2 text-xs text-slate-500">Hỗ trợ kiểm tra giao thức, tên miền giả mạo (typosquatting), TLD rủi ro, link rút gọn, IP trực tiếp, và từ khóa lừa đảo.</p>
+          </div>
+
+          <div class="flex items-center gap-2.5 pt-1">
+            <button id="btn-analyze-url" type="button" class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors cursor-pointer">
+              <i data-lucide="radar" class="w-4 h-4"></i>
+              <span>Phân tích URL</span>
+            </button>
+            <button id="btn-clear-url" type="button" class="px-3.5 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer">
+              Xóa
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Result Panel -->
+      <section class="lg:col-span-6 space-y-5">
+
+        <!-- Empty State -->
+        <div id="result-empty" class="bg-white rounded-2xl border border-slate-200 border-dashed p-8 text-center space-y-3">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+            <i data-lucide="shield" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-base font-semibold text-slate-900">Sẵn sàng phân tích</h2>
+          <p class="text-sm text-slate-500 max-w-sm mx-auto">Nhập nội dung email hoặc đường dẫn URL ở bên trái, hoặc chọn một mẫu thử nhanh để xem đánh giá chi tiết.</p>
+        </div>
+
+        <!-- Active Result Card -->
+        <div id="result-card" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden fade-in">
+          <!-- API Status Strip -->
+          <div id="api-loading-bar" class="hidden px-5 py-2.5 bg-indigo-50 border-b border-indigo-100 flex items-center gap-2 text-xs font-medium text-indigo-700">
+            <svg class="animate-spin w-3.5 h-3.5 text-indigo-600" viewBox="0 0 24 24" fill="none">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <span id="api-loading-text">Đang phân tích chuyên sâu qua API...</span>
+          </div>
+          <div id="api-error-bar" class="hidden px-5 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-800">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+              <span id="api-error-text" class="truncate"></span>
+            </div>
+            <span class="shrink-0 font-semibold">Đang hiển thị kết quả cục bộ</span>
+          </div>
+          <!-- Verdict Header -->
+          <div id="verdict-banner" class="p-5 border-b border-slate-100 flex flex-col sm:flex-row items-center gap-5">
+            <!-- SVG Gauge -->
+            <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+              <svg class="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="#e2e8f0" stroke-width="10" />
+                <circle id="gauge-circle" cx="50" cy="50" r="42" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89" class="gauge-arc" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="score-value" class="text-2xl font-extrabold text-slate-900 leading-none">0</span>
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1">Điểm rủi ro</span>
+              </div>
+            </div>
+
+            <div class="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span id="verdict-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide">
+                  An toàn
+                </span>
+                <span id="result-type-tag" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Email</span>
+              </div>
+              <h2 id="verdict-title" class="text-lg font-bold text-slate-900">Không phát hiện dấu hiệu bất thường</h2>
+              <p id="verdict-advice" class="text-sm text-slate-600 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- URL Anatomy (Only for URL mode) -->
+          <div id="url-anatomy-section" class="hidden px-5 py-4 bg-slate-50/70 border-b border-slate-100 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Cấu trúc URL</h3>
+              <button id="btn-copy-url" type="button" class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Sao chép</span>
+              </button>
+            </div>
+            <div id="url-anatomy-parts" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Extracted URLs from Email (Only for Email mode when URLs exist) -->
+          <div id="email-urls-section" class="hidden px-5 py-4 bg-slate-50/70 border-b border-slate-100 space-y-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Đường dẫn tìm thấy trong Email (<span id="email-urls-count">0</span>)</h3>
+            <div id="email-urls-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Signals / Findings List -->
+          <div class="p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Chi tiết dấu hiệu phát hiện</h3>
+              <span id="signals-count" class="text-xs font-semibold text-slate-500">0 dấu hiệu</span>
+            </div>
+            <div id="signals-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Highlighted Email Preview -->
+          <div id="email-preview-section" class="hidden px-5 pb-5 space-y-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Nội dung đã đánh dấu từ khóa</h3>
+            <div id="email-highlighted-body" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words max-h-56 overflow-y-auto"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Scan History -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="history" class="w-4 h-4 text-slate-500"></i>
+          <h2 class="text-sm font-bold text-slate-900">Lịch sử kiểm tra gần đây</h2>
+        </div>
+        <button id="btn-clear-history" type="button" class="text-xs font-medium text-slate-500 hover:text-rose-600 transition-colors cursor-pointer">
+          Xóa lịch sử
+        </button>
+      </div>
+      <div id="history-empty" class="p-6 text-center text-sm text-slate-400">
+        Chưa có lượt kiểm tra nào. Kết quả phân tích sẽ được lưu tại đây.
+      </div>
+      <div id="history-list" class="divide-y divide-slate-100 hidden"></div>
+    </section>
+
+  </main>
+
+  <!-- API Settings Modal -->
+  <div id="api-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Cấu hình API kiểm tra nâng cao</h2>
+            <p class="text-xs text-slate-500">Kết nối trực tiếp từ trình duyệt qua HTTPS</p>
+          </div>
+        </div>
+        <button id="btn-close-modal" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label for="input-gemini-key" class="block text-xs font-semibold text-slate-700 mb-1">Gemini API Key <span class="font-normal text-slate-400">— phân tích ngữ cảnh Email &amp; URL bằng AI</span></label>
+          <input id="input-gemini-key" type="password" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white font-mono-code" />
+        </div>
+
+        <div>
+          <label for="input-safebrowsing-key" class="block text-xs font-semibold text-slate-700 mb-1">Google Safe Browsing API Key <span class="font-normal text-slate-400">— tra cứu URL độc hại</span></label>
+          <input id="input-safebrowsing-key" type="password" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white font-mono-code" />
+        </div>
+
+        <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+          <div>
+            <div class="text-xs font-semibold text-slate-800">Tự động gọi API khi phân tích</div>
+            <div class="text-[11px] text-slate-500">Nếu tắt hoặc chưa nhập key, app dùng bộ quy tắc cục bộ.</div>
+          </div>
+          <input id="toggle-use-api" type="checkbox" checked class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+        </label>
+
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          API key chỉ được lưu trong trình duyệt của bạn (<code class="font-mono-code">localStorage</code>) và gửi trực tiếp đến Google APIs.
+        </p>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button id="btn-clear-api-keys" type="button" class="px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer">
+          Xóa tất cả key
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btn-cancel-modal" type="button" class="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer">
+            Đóng
+          </button>
+          <button id="btn-save-api-keys" type="button" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors cursor-pointer">
+            Lưu cấu hình
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg">
+    <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+    <span id="toast-msg"></span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Constants & Rule Dictionaries ---
+      const SUSPICIOUS_TLDS = new Set([
+        'xyz', 'top', 'tk', 'ml', 'ga', 'cf', 'gq', 'work', 'click', 'loan',
+        'buzz', 'info', 'icu', 'cam', 'rest', 'monster', 'cfd', 'sbs', 'zip', 'mov'
+      ]);
+
+      const URL_SHORTENERS = new Set([
+        'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'rb.gy', 'is.gd', 'cutt.ly',
+        'ow.ly', 'buff.ly', 'shorturl.at', 'tiny.cc', 'rebrand.ly'
+      ]);
+
+      const PROTECTED_BRANDS = [
+        { name: 'paypal', official: ['paypal.com', 'paypal.me'] },
+        { name: 'google', official: ['google.com', 'google.com.vn', 'gmail.com', 'youtube.com'] },
+        { name: 'facebook', official: ['facebook.com', 'fb.com', 'messenger.com'] },
+        { name: 'apple', official: ['apple.com', 'icloud.com'] },
+        { name: 'microsoft', official: ['microsoft.com', 'live.com', 'outlook.com', 'office.com'] },
+        { name: 'amazon', official: ['amazon.com', 'amazon.co.uk'] },
+        { name: 'netflix', official: ['netflix.com'] },
+        { name: 'vietcombank', official: ['vietcombank.com.vn'] },
+        { name: 'techcombank', official: ['techcombank.com', 'techcombank.com.vn'] },
+        { name: 'mb', official: ['mbbank.com.vn'] },
+        { name: 'mbbank', official: ['mbbank.com.vn'] },
+        { name: 'bidv', official: ['bidv.com.vn'] },
+        { name: 'acb', official: ['acb.com.vn'] },
+        { name: 'momo', official: ['momo.vn'] },
+        { name: 'zalopay', official: ['zalopay.vn'] },
+        { name: 'shopee', official: ['shopee.vn', 'shopee.com'] },
+        { name: 'lazada', official: ['lazada.vn', 'lazada.com'] }
+      ];
+
+      const URL_RISK_KEYWORDS = [
+        'login', 'signin', 'verify', 'verification', 'update', 'secure', 'security',
+        'account', 'banking', 'otp', 'kyc', 'wallet', 'confirm', 'suspend', 'unlock',
+        'reward', 'gift', 'nhan-qua', 'trung-thuong', 'xac-minh', 'khoi-phuc'
+      ];
+
+      const EMAIL_URGENCY_PATTERNS = [
+        { term: 'khẩn cấp', weight: 16, cat: 'Tạo áp lực khẩn cấp' },
+        { term: 'ngay lập tức', weight: 14, cat: 'Tạo áp lực khẩn cấp' },
+        { term: 'tài khoản của bạn sẽ bị khóa', weight: 24, cat: 'Đe dọa khóa tài khoản' },
+        { term: 'tài khoản bị đình chỉ', weight: 22, cat: 'Đe dọa khóa tài khoản' },
+        { term: 'xác minh ngay', weight: 18, cat: 'Yêu cầu xác minh gấp' },
+        { term: 'cập nhật thông tin', weight: 12, cat: 'Yêu cầu thông tin' },
+        { term: 'mã otp', weight: 20, cat: 'Đề cập OTP / Mật khẩu' },
+        { term: 'mật khẩu', weight: 12, cat: 'Đề cập OTP / Mật khẩu' },
+        { term: 'trúng thưởng', weight: 22, cat: 'Mồi nhử trúng thưởng' },
+        { term: 'nhận thưởng', weight: 18, cat: 'Mồi nhử trúng thưởng' },
+        { term: 'nhận quà miễn phí', weight: 20, cat: 'Mồi nhử trúng thưởng' },
+        { term: 'chuyển khoản ngay', weight: 20, cat: 'Yêu cầu tài chính' },
+        { term: 'urgent', weight: 15, cat: 'Tạo áp lực khẩn cấp' },
+        { term: 'immediately', weight: 12, cat: 'Tạo áp lực khẩn cấp' },
+        { term: 'verify your account', weight: 22, cat: 'Yêu cầu xác minh gấp' },
+        { term: 'account suspended', weight: 22, cat: 'Đe dọa khóa tài khoản' },
+        { term: 'click here', weight: 12, cat: 'Kêu gọi bấm link' },
+        { term: 'act now', weight: 14, cat: 'Tạo áp lực khẩn cấp' },
+        { term: 'congratulations', weight: 14, cat: 'Mồi nhử trúng thưởng' },
+        { term: 'winner', weight: 16, cat: 'Mồi nhử trúng thưởng' },
+        { term: 'lottery', weight: 20, cat: 'Mồi nhử trúng thưởng' },
+        { term: 'bitcoin', weight: 12, cat: 'Tiền mã hóa / Đầu tư' },
+        { term: '100% free', weight: 15, cat: 'Spam quảng cáo' }
+      ];
+
+      const EMAIL_SAMPLES = {
+        phishing: {
+          sender: 'Vietcombank Security <no-reply@vietc0mbank-verify.xyz>',
+          subject: 'KHẨN CẤP: Tài khoản của bạn sẽ bị khóa sau 24 giờ!',
+          body: 'Kính gửi Quý khách,\n\nHệ thống phát hiện đăng nhập bất thường trên tài khoản ngân hàng của bạn. Để tránh bị tạm ngưng dịch vụ, vui lòng xác minh ngay thông tin KYC và nhập mã OTP tại đường dẫn bảo mật bên dưới:\n\nhttp://secure-login.vietc0mbank-verify.xyz/auth/otp-confirm\n\nNếu không cập nhật thông tin ngay lập tức, tài khoản của bạn sẽ bị khóa vĩnh viễn.\n\nTrân trọng,\nBộ phận Bảo mật'
+        },
+        lottery: {
+          sender: 'Khuyến Mãi Tri Ân <promo@lucky-reward2026.top>',
+          subject: 'CHÚC MỪNG BẠN ĐÃ TRÚNG THƯỞNG 50.000.000 VNĐ!!!',
+          body: 'XIN CHÚC MỪNG!!!\n\nBạn là khách hàng may mắn nhận quà miễn phí trị giá 50.000.000 VNĐ từ chương trình tri ân 2026! Bấm vào link rút gọn sau để nhận thưởng ngay hôm nay:\n\nhttps://bit.ly/nhan-qua-ngay-2026\n\nCHÚ Ý: Ưu đãi chỉ có hiệu lực trong 2 giờ! ACT NOW!!!'
+        },
+        safe: {
+          sender: 'Minh Anh <minhanh@congtyabc.vn>',
+          subject: 'Lịch họp tổng kết dự án tuần này',
+          body: 'Chào cả nhóm,\n\nMình gửi lại lịch họp tổng kết tiến độ dự án vào 9h30 sáng thứ Năm tại phòng họp B2. Tài liệu chuẩn bị mình đã cập nhật trên trang nội bộ của Google Drive.\n\nTham khảo thêm hướng dẫn tại: https://support.google.com/mail/answer/8253\n\nCảm ơn mọi người!'
+        }
+      };
+
+      const URL_SAMPLES = {
+        typo: 'http://secure-login.paypa1-verify.xyz/auth?token=9912&verify=true',
+        ip: 'http://185.220.101.4/bank/update-kyc.html',
+        short: 'https://bit.ly/nhan-qua-ngay-2026',
+        safe: 'https://support.google.com/mail/answer/8253'
+      };
+
+      // --- State ---
+      let currentMode = 'email';
+      let historyItems = loadHistory();
+      let lastAnalyzedUrl = '';
+      let apiConfig = loadApiConfig();
+      let activeRequestToken = 0;
+
+      function loadApiConfig() {
+        try {
+          const raw = localStorage.getItem('phishguard_vn_api_config');
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { geminiKey: '', safeBrowsingKey: '', useApi: true };
+      }
+
+      function saveApiConfig(cfg) {
+        apiConfig = cfg;
+        try {
+          localStorage.setItem('phishguard_vn_api_config', JSON.stringify(cfg));
+        } catch (e) {}
+        updateApiStatusBadge();
+      }
+
+      function hasActiveApiKey() {
+        return Boolean(apiConfig.useApi && (apiConfig.geminiKey.trim() || apiConfig.safeBrowsingKey.trim()));
+      }
+
+      function updateApiStatusBadge() {
+        const dot = document.getElementById('api-status-dot');
+        if (!dot) return;
+        if (hasActiveApiKey()) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        }
+      }
+
+      // --- DOM Elements ---
+      const tabEmail = document.getElementById('tab-email');
+      const tabUrl = document.getElementById('tab-url');
+      const panelEmail = document.getElementById('panel-email');
+      const panelUrl = document.getElementById('panel-url');
+
+      const emailSenderInput = document.getElementById('email-sender');
+      const emailSubjectInput = document.getElementById('email-subject');
+      const emailBodyInput = document.getElementById('email-body');
+      const emailCharCount = document.getElementById('email-char-count');
+      const urlInput = document.getElementById('url-input');
+
+      const resultEmpty = document.getElementById('result-empty');
+      const resultCard = document.getElementById('result-card');
+      const gaugeCircle = document.getElementById('gauge-circle');
+      const scoreValue = document.getElementById('score-value');
+      const verdictBadge = document.getElementById('verdict-badge');
+      const resultTypeTag = document.getElementById('result-type-tag');
+      const verdictTitle = document.getElementById('verdict-title');
+      const verdictAdvice = document.getElementById('verdict-advice');
+      const urlAnatomySection = document.getElementById('url-anatomy-section');
+      const urlAnatomyParts = document.getElementById('url-anatomy-parts');
+      const emailUrlsSection = document.getElementById('email-urls-section');
+      const emailUrlsCount = document.getElementById('email-urls-count');
+      const emailUrlsList = document.getElementById('email-urls-list');
+      const signalsCount = document.getElementById('signals-count');
+      const signalsList = document.getElementById('signals-list');
+      const emailPreviewSection = document.getElementById('email-preview-section');
+      const emailHighlightedBody = document.getElementById('email-highlighted-body');
+
+      const statTotal = document.getElementById('stat-total');
+      const statSafe = document.getElementById('stat-safe');
+      const statWarn = document.getElementById('stat-warn');
+      const statDanger = document.getElementById('stat-danger');
+      const historyEmpty = document.getElementById('history-empty');
+      const historyList = document.getElementById('history-list');
+
+      // --- Persistence Helpers ---
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem('phishguard_vn_history');
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem('phishguard_vn_history', JSON.stringify(historyItems.slice(0, 20)));
+        } catch (e) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toast-msg');
+        toastMsg.textContent = msg;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 2600);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // --- URL Analysis Engine ---
+      function normalizeLookalike(str) {
+        return str
+          .toLowerCase()
+          .replace(/0/g, 'o')
+          .replace(/1/g, 'l')
+          .replace(/3/g, 'e')
+          .replace(/5/g, 's')
+          .replace(/rn/g, 'm');
+      }
+
+      function analyzeUrl(rawUrl) {
+        let input = (rawUrl || '').trim();
+        if (!input) return null;
+
+        let hadProtocol = /^https?:\/\//i.test(input);
+        let parseTarget = hadProtocol ? input : 'http://' + input;
+        let parsed;
+        try {
+          parsed = new URL(parseTarget);
+        } catch (e) {
+          return {
+            valid: false,
+            raw: input,
+            score: 75,
+            signals: [{
+              severity: 'high',
+              title: 'Định dạng URL không hợp lệ',
+              detail: 'Đường dẫn chứa ký tự lạ hoặc cấu trúc bị biến dạng.'
+            }],
+            parts: null
+          };
+        }
+
+        const protocol = parsed.protocol.replace(':', '');
+        const hostname = parsed.hostname.toLowerCase();
+        const pathAndQuery = (parsed.pathname || '/') + (parsed.search || '') + (parsed.hash || '');
+        const hostParts = hostname.split('.').filter(Boolean);
+        const tld = hostParts.length > 1 ? hostParts[hostParts.length - 1] : '';
+        const rootDomain = hostParts.length >= 2 ? hostParts.slice(-2).join('.') : hostname;
+
+        let score = 0;
+        const signals = [];
+
+        // 1. Protocol check
+        if (hadProtocol && protocol === 'http') {
+          score += 18;
+          signals.push({
+            severity: 'medium',
+            title: 'Không sử dụng mã hóa HTTPS',
+            detail: 'Kết nối qua HTTP dễ bị nghe lén và thường xuất hiện trên các trang giả mạo.'
+          });
+        } else if (!hadProtocol) {
+          score += 5;
+          signals.push({
+            severity: 'low',
+            title: 'Thiếu giao thức rõ ràng',
+            detail: 'URL không ghi rõ https:// hoặc http://.'
+          });
+        }
+
+        // 2. IP Address check
+        const isIPv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname);
+        if (isIPv4) {
+          score += 42;
+          signals.push({
+            severity: 'high',
+            title: 'Sử dụng địa chỉ IP trực tiếp',
+            detail: `Tên miền là địa chỉ IP (${hostname}) thay vì tên miền chính thức — dấu hiệu phổ biến của trang phishing.`
+          });
+        }
+
+        // 3. URL Shortener
+        if (URL_SHORTENERS.has(hostname) || URL_SHORTENERS.has(rootDomain)) {
+          score += 32;
+          signals.push({
+            severity: 'medium',
+            title: 'Đường dẫn rút gọn ẩn đích đến',
+            detail: `Dịch vụ rút gọn (${hostname}) che giấu URL thực sự, cần kiểm tra kỹ trước khi mở.`
+          });
+        }
+
+        // 4. Suspicious TLD
+        if (SUSPICIOUS_TLDS.has(tld)) {
+          score += 24;
+          signals.push({
+            severity: 'high',
+            title: `Tên miền cấp cao (.${tld}) có tỷ lệ lạm dụng cao`,
+            detail: `Đuôi tên miền .${tld} thường được dùng cho các chiến dịch spam/phishing giá rẻ.`
+          });
+        }
+
+        // 5. Punycode / IDN Homograph
+        if (hostname.includes('xn--')) {
+          score += 35;
+          signals.push({
+            severity: 'high',
+            title: 'Phát hiện mã hóa Punycode (xn--)',
+            detail: 'Tên miền có thể dùng ký tự quốc tế giống hệt chữ Latin để đánh lừa mắt người dùng.'
+          });
+        }
+
+        // 6. @ symbol in URL
+        if (input.includes('@')) {
+          score += 35;
+          signals.push({
+            severity: 'high',
+            title: 'Chứa ký tự "@" trong URL',
+            detail: 'Kẻ tấn công dùng ký tự @ để đánh lừa trình duyệt chuyển hướng sang tên miền phía sau.'
+          });
+        }
+
+        // 7. Brand impersonation / Typosquatting
+        const normHost = normalizeLookalike(hostname);
+        const fullLower = (hostname + pathAndQuery).toLowerCase();
+        for (const brand of PROTECTED_BRANDS) {
+          const isOfficial = brand.official.some(off => hostname === off || hostname.endsWith('.' + off));
+          if (!isOfficial) {
+            if (hostname.includes(brand.name)) {
+              score += 38;
+              signals.push({
+                severity: 'high',
+                title: `Nghi vấn giả mạo thương hiệu "${brand.name}"`,
+                detail: `Tên miền chứa "${brand.name}" nhưng không thuộc tên miền chính thức (${brand.official[0]}).`
+              });
+              break;
+            } else if (normHost.includes(brand.name)) {
+              score += 42;
+              signals.push({
+                severity: 'high',
+                title: `Phát hiện lỗi chính tả giả mạo "${brand.name}" (Typosquatting)`,
+                detail: `Tên miền dùng ký tự thay thế (như 0/o, 1/l) để bắt chước "${brand.name}".`
+              });
+              break;
+            } else if (pathAndQuery.toLowerCase().includes(brand.name)) {
+              score += 20;
+              signals.push({
+                severity: 'medium',
+                title: `Đường dẫn nhắc tới "${brand.name}" trên tên miền lạ`,
+                detail: `Trang web không thuộc ${brand.official[0]} nhưng có đường dẫn liên quan đến thương hiệu này.`
+              });
+              break;
+            }
+          }
+        }
+
+        // 8. Subdomain & Hyphen anomalies
+        if (!isIPv4 && hostParts.length > 3) {
+          score += 15;
+          signals.push({
+            severity: 'medium',
+            title: 'Quá nhiều tên miền phụ (Subdomain)',
+            detail: `Tên miền có ${hostParts.length} cấp phân đoạn, thường dùng để che giấu tên miền gốc.`
+          });
+        }
+
+        const hyphenCount = (hostname.match(/-/g) || []).length;
+        if (hyphenCount >= 2) {
+          score += 12;
+          signals.push({
+            severity: 'low',
+            title: 'Tên miền chứa nhiều dấu gạch ngang',
+            detail: `Có ${hyphenCount} dấu gạch ngang trong tên miền — thường thấy ở tên miền dựng tạm.`
+          });
+        }
+
+        // 9. Length check
+        if (input.length > 75) {
+          score += 10;
+          signals.push({
+            severity: 'low',
+            title: 'URL dài bất thường',
+            detail: `Độ dài ${input.length} ký tự có thể nhằm che giấu phần tên miền chính trên màn hình nhỏ.`
+          });
+        }
+
+        // 10. Suspicious path keywords
+        const matchedKeywords = URL_RISK_KEYWORDS.filter(kw => fullLower.includes(kw));
+        if (matchedKeywords.length > 0) {
+          const pts = Math.min(22, matchedKeywords.length * 8);
+          score += pts;
+          signals.push({
+            severity: matchedKeywords.length >= 2 ? 'medium' : 'low',
+            title: 'Chứa từ khóa nhạy cảm trong đường dẫn',
+            detail: `Phát hiện từ khóa: ${matchedKeywords.slice(0, 4).map(k => `"${k}"`).join(', ')}.`
+          });
+        }
+
+        score = Math.min(100, Math.max(0, score));
+
+        if (signals.length === 0) {
+          signals.push({
+            severity: 'safe',
+            title: 'Cấu trúc URL sạch và dùng HTTPS',
+            detail: 'Không phát hiện dấu hiệu giả mạo thương hiệu, IP trực tiếp, hay tên miền bất thường.'
+          });
+        }
+
+        return {
+          valid: true,
+          raw: input,
+          score,
+          signals,
+          parts: {
+            protocol: hadProtocol ? protocol + '://' : '(mặc định)',
+            subdomain: hostParts.length > 2 ? hostParts.slice(0, -2).join('.') : '',
+            domain: isIPv4 ? hostname : rootDomain,
+            tld: isIPv4 ? 'IPv4' : '.' + tld,
+            path: pathAndQuery
+          }
+        };
+      }
+
+      // --- Email Analysis Engine ---
+      function extractUrls(text) {
+        const regex = /(?:https?:\/\/|www\.)[^\s<>"')\]\}]+/gi;
+        const matches = text.match(regex) || [];
+        return Array.from(new Set(matches.map(u => u.replace(/[.,;!?]+$/, ''))));
+      }
+
+      function analyzeEmail(sender, subject, body) {
+        const combinedText = `${subject}\n${body}`;
+        const lowerText = combinedText.toLowerCase();
+        let score = 0;
+        const signals = [];
+        const matchedTerms = [];
+
+        // 1. Sender check
+        if (sender.trim()) {
+          const emailMatch = sender.match(/[\w.+-]+@([\w.-]+\.[a-zA-Z]{2,})/);
+          if (emailMatch) {
+            const senderDomain = emailMatch[1].toLowerCase();
+            const senderParts = senderDomain.split('.');
+            const senderTld = senderParts[senderParts.length - 1];
+
+            if (SUSPICIOUS_TLDS.has(senderTld)) {
+              score += 24;
+              signals.push({
+                severity: 'high',
+                title: `Tên miền người gửi (.${senderTld}) đáng ngờ`,
+                detail: `Địa chỉ gửi đến từ tên miền @${senderDomain} có độ tin cậy thấp.`
+              });
+            }
+
+            // Check brand impersonation in sender
+            const normSender = normalizeLookalike(senderDomain);
+            for (const brand of PROTECTED_BRANDS) {
+              const isOfficial = brand.official.some(off => senderDomain === off || senderDomain.endsWith('.' + off));
+              if (!isOfficial && (senderDomain.includes(brand.name) || normSender.includes(brand.name))) {
+                score += 36;
+                signals.push({
+                  severity: 'high',
+                  title: `Người gửi nghi giả mạo "${brand.name}"`,
+                  detail: `Email dùng tên miền "${senderDomain}" gần giống thương hiệu ${brand.name} nhưng không phải tên miền chính thức.`
+                });
+                break;
+              }
+            }
+
+            // Display name mismatch check (e.g. "Vietcombank <abc@gmail.com>")
+            const displayName = sender.split('<')[0].toLowerCase();
+            if (displayName && sender.includes('<')) {
+              for (const brand of PROTECTED_BRANDS) {
+                if (displayName.includes(brand.name) && !brand.official.some(off => senderDomain === off || senderDomain.endsWith('.' + off))) {
+                  score += 28;
+                  signals.push({
+                    severity: 'high',
+                    title: 'Tên hiển thị không khớp tên miền gửi',
+                    detail: `Tên hiển thị nhắc tới "${brand.name}" nhưng địa chỉ thực tế là @${senderDomain}.`
+                  });
+                  break;
+                }
+              }
+            }
+          } else {
+            score += 10;
+            signals.push({
+              severity: 'low',
+              title: 'Địa chỉ người gửi không đúng chuẩn',
+              detail: 'Không tìm thấy địa chỉ email hợp lệ trong trường Người gửi.'
+            });
+          }
+        }
+
+        // 2. Urgency & Spam Keywords
+        for (const rule of EMAIL_URGENCY_PATTERNS) {
+          if (lowerText.includes(rule.term)) {
+            score += rule.weight;
+            matchedTerms.push(rule.term);
+            signals.push({
+              severity: rule.weight >= 18 ? 'high' : 'medium',
+              title: `${rule.cat}: "${rule.term}"`,
+              detail: 'Cụm từ này thường xuất hiện trong các email lừa đảo hoặc spam để thúc ép người nhận hành động vội vàng.'
+            });
+          }
+        }
+
+        // 3. Formatting checks (ALL CAPS & Exclamation marks)
+        const letters = combinedText.replace(/[^a-zA-ZÀ-ỹ]/g, '');
+        const upperLetters = combinedText.replace(/[^A-ZÀÁẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÈÉẺẼẸÊẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÙÚỦŨỤƯỨỪỬỮỰỲÝỶỸỴ]/g, '');
+        if (letters.length > 25 && (upperLetters.length / letters.length) > 0.32) {
+          score += 14;
+          signals.push({
+            severity: 'medium',
+            title: 'Tỷ lệ chữ IN HOA cao bất thường',
+            detail: 'Email viết hoa nhiều nhằm gây chú ý hoặc tạo cảm giác khẩn cấp.'
+          });
+        }
+
+        const exclCount = (combinedText.match(/!/g) || []).length;
+        if (exclCount >= 3) {
+          score += 10;
+          signals.push({
+            severity: 'low',
+            title: `Sử dụng nhiều dấu chấm than (${exclCount} lần)`,
+            detail: 'Lạm dụng dấu chấm than là đặc trưng của thư rác quảng cáo.'
+          });
+        }
+
+        // 4. Embedded URLs analysis
+        const foundUrls = extractUrls(body);
+        const analyzedUrls = foundUrls.map(u => analyzeUrl(u)).filter(Boolean);
+        if (analyzedUrls.length > 0) {
+          const maxUrlScore = Math.max(...analyzedUrls.map(u => u.score));
+          if (maxUrlScore >= 60) {
+            score += 32;
+            signals.push({
+              severity: 'high',
+              title: 'Chứa đường dẫn có nguy cơ lừa đảo cao',
+              detail: `Phát hiện URL rủi ro (${maxUrlScore}/100 điểm) bên trong nội dung email.`
+            });
+          } else if (maxUrlScore >= 25) {
+            score += 15;
+            signals.push({
+              severity: 'medium',
+              title: 'Chứa đường dẫn đáng ngờ',
+              detail: `Có URL đạt ${maxUrlScore}/100 điểm rủi ro cần kiểm tra kỹ trước khi bấm.`
+            });
+          }
+        }
+
+        score = Math.min(100, Math.max(0, score));
+
+        if (signals.length === 0) {
+          signals.push({
+            severity: 'safe',
+            title: 'Không phát hiện dấu hiệu spam hay phishing',
+            detail: 'Nội dung email tự nhiên, không chứa từ khóa ép buộc hay đường dẫn độc hại.'
+          });
+        }
+
+        return {
+          score,
+          signals,
+          matchedTerms,
+          analyzedUrls
+        };
+      }
+
+      // --- Live API Integrations (CORS-enabled HTTPS) ---
+      async function checkGoogleSafeBrowsing(urls, apiKey) {
+        if (!apiKey || !urls || urls.length === 0) return null;
+        const endpoint = `https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(apiKey)}`;
+        const payload = {
+          client: { clientId: 'phishguard-vn', clientVersion: '1.0.0' },
+          threatInfo: {
+            threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION'],
+            platformTypes: ['ANY_PLATFORM'],
+            threatEntryTypes: ['URL'],
+            threatEntries: urls.slice(0, 10).map(u => ({ url: /^https?:\/\//i.test(u) ? u : 'http://' + u }))
+          }
+        };
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!resp.ok) {
+          throw new Error(`Safe Browsing API lỗi (${resp.status})`);
+        }
+        const data = await resp.json();
+        return data.matches || [];
+      }
+
+      async function analyzeWithGemini(mode, inputObj, apiKey) {
+        if (!apiKey) return null;
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const targetDesc = mode === 'email'
+          ? `Người gửi: ${inputObj.sender || '(trống)'}\nTiêu đề: ${inputObj.subject || '(trống)'}\nNội dung:\n${inputObj.body}`
+          : `URL: ${inputObj.url}`;
+
+        const prompt = `Bạn là chuyên gia an ninh mạng. Hãy phân tích ${mode === 'email' ? 'email' : 'đường dẫn URL'} sau để phát hiện spam, lừa đảo (phishing) hoặc mã độc.\n\n${targetDesc}\n\nTrả về JSON thuần theo đúng schema: {"score": số nguyên 0-100, "signals": [{"severity": "high"|"medium"|"low"|"safe", "title": "tiêu đề ngắn tiếng Việt", "detail": "giải thích ngắn gọn tiếng Việt"}]}.`;
+
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.2
+            }
+          })
+        });
+        if (!resp.ok) {
+          throw new Error(`Gemini API lỗi (${resp.status})`);
+        }
+        const data = await resp.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('Gemini API không trả về kết quả hợp lệ');
+        const parsed = JSON.parse(text);
+        return {
+          score: Math.min(100, Math.max(0, Number(parsed.score) || 0)),
+          signals: Array.isArray(parsed.signals) ? parsed.signals : []
+        };
+      }
+
+      // --- UI Rendering ---
+      function getVerdictMeta(score) {
+        if (score >= 60) {
+          return {
+            level: 'danger',
+            label: 'Nguy cơ cao / Spam',
+            title: 'Cảnh báo: Có nhiều dấu hiệu lừa đảo hoặc thư rác',
+            advice: 'Không bấm vào đường dẫn, không cung cấp mật khẩu, mã OTP hay chuyển tiền. Hãy xóa hoặc đánh dấu Spam.',
+            stroke: '#e11d48',
+            badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200'
+          };
+        }
+        if (score >= 25) {
+          return {
+            level: 'warn',
+            label: 'Đáng ngờ',
+            title: 'Cần thận trọng trước khi tương tác',
+            advice: 'Xuất hiện một số yếu tố bất thường. Hãy xác minh lại qua kênh chính thức trước khi bấm link hoặc phản hồi.',
+            stroke: '#d97706',
+            badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200'
+          };
+        }
+        return {
+          level: 'safe',
+          label: 'An toàn',
+          title: 'Không phát hiện dấu hiệu bất thường',
+          advice: 'Nội dung và cấu trúc hiện tại có mức độ rủi ro thấp. Vẫn nên giữ thói quen kiểm tra kỹ người gửi.',
+          stroke: '#10b981',
+          badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+        };
+      }
+
+      function renderSignals(signals) {
+        signalsCount.textContent = `${signals.length} dấu hiệu`;
+        signalsList.innerHTML = signals.map(sig => {
+          const styles = {
+            high: { box: 'bg-rose-50/70 border-rose-200', icon: 'alert-octagon', iconColor: 'text-rose-600', tag: 'bg-rose-100 text-rose-700', tagLabel: 'Cao' },
+            medium: { box: 'bg-amber-50/70 border-amber-200', icon: 'alert-triangle', iconColor: 'text-amber-600', tag: 'bg-amber-100 text-amber-700', tagLabel: 'Trung bình' },
+            low: { box: 'bg-slate-50 border-slate-200', icon: 'info', iconColor: 'text-slate-600', tag: 'bg-slate-200 text-slate-700', tagLabel: 'Thấp' },
+            safe: { box: 'bg-emerald-50/70 border-emerald-200', icon: 'check-circle-2', iconColor: 'text-emerald-600', tag: 'bg-emerald-100 text-emerald-700', tagLabel: 'An toàn' }
+          }[sig.severity];
+
+          return `
+            <div class="p-3 rounded-xl border ${styles.box} flex items-start gap-3">
+              <i data-lucide="${styles.icon}" class="w-4 h-4 ${styles.iconColor} shrink-0 mt-0.5"></i>
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-sm font-semibold text-slate-900">${escapeHtml(sig.title)}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${styles.tag}">${styles.tagLabel}</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">${escapeHtml(sig.detail)}</p>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function highlightEmailText(text, terms, urls) {
+        let safeHtml = escapeHtml(text);
+        const tokens = [
+          ...terms.map(t => ({ str: t, cls: 'bg-rose-100 text-rose-800 px-1 rounded font-semibold' })),
+          ...urls.map(u => ({ str: u.raw, cls: u.score >= 25 ? 'bg-amber-100 text-amber-900 px-1 rounded underline font-mono-code text-xs' : 'bg-emerald-50 text-emerald-800 px-1 rounded underline font-mono-code text-xs' }))
+        ].sort((a, b) => b.str.length - a.str.length);
+
+        for (const tok of tokens) {
+          if (!tok.str) continue;
+          const escapedTok = escapeHtml(tok.str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const re = new RegExp(escapedTok, 'gi');
+          safeHtml = safeHtml.replace(re, match => `<mark class="${tok.cls}">${match}</mark>`);
+        }
+        return safeHtml;
+      }
+
+      function showResult(mode, score, signals, extra) {
+        resultEmpty.classList.add('hidden');
+        resultCard.classList.remove('hidden');
+
+        const meta = getVerdictMeta(score);
+        const circumference = 263.89;
+        const offset = circumference - (score / 100) * circumference;
+
+        gaugeCircle.style.stroke = meta.stroke;
+        gaugeCircle.style.strokeDashoffset = offset;
+        scoreValue.textContent = score;
+        verdictBadge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${meta.badgeClass}`;
+        verdictBadge.textContent = meta.label;
+        resultTypeTag.textContent = mode === 'email' ? 'Email' : 'URL';
+        verdictTitle.textContent = meta.title;
+        verdictAdvice.textContent = meta.advice;
+
+        renderSignals(signals);
+
+        // Toggle mode-specific sections
+        if (mode === 'url' && extra && extra.parts) {
+          lastAnalyzedUrl = extra.raw;
+          urlAnatomySection.classList.remove('hidden');
+          emailUrlsSection.classList.add('hidden');
+          emailPreviewSection.classList.add('hidden');
+
+          const parts = [
+            { label: 'Giao thức', val: extra.parts.protocol },
+            extra.parts.subdomain ? { label: 'Subdomain', val: extra.parts.subdomain } : null,
+            { label: 'Tên miền gốc', val: extra.parts.domain },
+            { label: 'Đuôi (TLD)', val: extra.parts.tld },
+            { label: 'Đường dẫn', val: extra.parts.path }
+          ].filter(Boolean);
+
+          urlAnatomyParts.innerHTML = parts.map(p => `
+            <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 max-w-full">
+              <div class="text-[10px] font-semibold uppercase text-slate-400">${escapeHtml(p.label)}</div>
+              <div class="text-xs font-mono-code font-medium text-slate-800 break-all">${escapeHtml(p.val)}</div>
+            </div>
+          `).join('');
+        } else if (mode === 'email' && extra) {
+          urlAnatomySection.classList.add('hidden');
+
+          if (extra.analyzedUrls && extra.analyzedUrls.length > 0) {
+            emailUrlsSection.classList.remove('hidden');
+            emailUrlsCount.textContent = extra.analyzedUrls.length;
+            emailUrlsList.innerHTML = extra.analyzedUrls.map(u => {
+              const m = getVerdictMeta(u.score);
+              return `
+                <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                  <span class="text-xs font-mono-code text-slate-700 break-all">${escapeHtml(u.raw)}</span>
+                  <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${m.badgeClass}">${u.score}/100</span>
+                </div>
+              `;
+            }).join('');
+          } else {
+            emailUrlsSection.classList.add('hidden');
+          }
+
+          if (extra.bodyText && extra.bodyText.trim()) {
+            emailPreviewSection.classList.remove('hidden');
+            emailHighlightedBody.innerHTML = highlightEmailText(extra.bodyText, extra.matchedTerms || [], extra.analyzedUrls || []);
+          } else {
+            emailPreviewSection.classList.add('hidden');
+          }
+        }
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function addHistoryItem(item) {
+        historyItems.unshift(item);
+        if (historyItems.length > 20) historyItems.pop();
+        saveHistory();
+        renderHistoryAndStats();
+      }
+
+      function renderHistoryAndStats() {
+        statTotal.textContent = historyItems.length;
+        statSafe.textContent = historyItems.filter(i => i.score < 25).length;
+        statWarn.textContent = historyItems.filter(i => i.score >= 25 && i.score < 60).length;
+        statDanger.textContent = historyItems.filter(i => i.score >= 60).length;
+
+        if (historyItems.length === 0) {
+          historyEmpty.classList.remove('hidden');
+          historyList.classList.add('hidden');
+          return;
+        }
+
+        historyEmpty.classList.add('hidden');
+        historyList.classList.remove('hidden');
+
+        historyList.innerHTML = historyItems.map((item, idx) => {
+          const meta = getVerdictMeta(item.score);
+          const icon = item.mode === 'email' ? 'mail' : 'link';
+          return `
+            <button type="button" data-history-idx="${idx}" class="history-row w-full text-left px-5 py-3.5 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="${icon}" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(item.preview)}</div>
+                  <div class="text-xs text-slate-400">${escapeHtml(item.time)} &bull; ${item.mode === 'email' ? 'Email' : 'URL'}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold ${meta.badgeClass}">${item.score}/100</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // --- Mode Switching ---
+      function switchMode(mode) {
+        currentMode = mode;
+        if (mode === 'email') {
+          tabEmail.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all cursor-pointer bg-white text-indigo-600 shadow-sm';
+          tabUrl.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+          panelEmail.classList.remove('hidden');
+          panelUrl.classList.add('hidden');
+        } else {
+          tabUrl.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all cursor-pointer bg-white text-indigo-600 shadow-sm';
+          tabEmail.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+          panelUrl.classList.remove('hidden');
+          panelEmail.classList.add('hidden');
+        }
+      }
+
+      // --- Event Listeners ---
+      tabEmail.addEventListener('click', () => switchMode('email'));
+      tabUrl.addEventListener('click', () => switchMode('url'));
+
+      emailBodyInput.addEventListener('input', () => {
+        emailCharCount.textContent = `${emailBodyInput.value.length} ký tự`;
+      });
+
+      document.querySelectorAll('.sample-email-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sample = EMAIL_SAMPLES[btn.dataset.sampleEmail];
+          if (!sample) return;
+          emailSenderInput.value = sample.sender;
+          emailSubjectInput.value = sample.subject;
+          emailBodyInput.value = sample.body;
+          emailCharCount.textContent = `${sample.body.length} ký tự`;
+          runEmailCheck();
+        });
+      });
+
+      document.querySelectorAll('.sample-url-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sample = URL_SAMPLES[btn.dataset.sampleUrl];
+          if (!sample) return;
+          urlInput.value = sample;
+          runUrlCheck();
+        });
+      });
+
+      function setApiBars(loading, errorMsg) {
+        const loadingBar = document.getElementById('api-loading-bar');
+        const errorBar = document.getElementById('api-error-bar');
+        const errorText = document.getElementById('api-error-text');
+        if (loading) {
+          loadingBar.classList.remove('hidden');
+        } else {
+          loadingBar.classList.add('hidden');
+        }
+        if (errorMsg) {
+          errorText.textContent = errorMsg;
+          errorBar.classList.remove('hidden');
+        } else {
+          errorBar.classList.add('hidden');
+        }
+      }
+
+      async function enrichWithApis(token, mode, localRes, inputObj, urlsToCheck) {
+        if (!hasActiveApiKey()) {
+          setApiBars(false, '');
+          return;
+        }
+        setApiBars(true, '');
+        let combinedScore = localRes.score;
+        const apiSignals = [];
+        const errors = [];
+        const sourcesUsed = [];
+
+        if (apiConfig.safeBrowsingKey.trim() && urlsToCheck.length > 0) {
+          try {
+            const matches = await checkGoogleSafeBrowsing(urlsToCheck, apiConfig.safeBrowsingKey.trim());
+            if (token !== activeRequestToken) return;
+            sourcesUsed.push('Safe Browsing');
+            if (matches && matches.length > 0) {
+              combinedScore = Math.max(combinedScore, 95);
+              matches.forEach(m => {
+                apiSignals.push({
+                  severity: 'high',
+                  title: `[Safe Browsing] Phát hiện mối đe dọa: ${m.threatType}`,
+                  detail: `Google Safe Browsing cảnh báo URL (${m.threat?.url || ''}) nằm trong danh sách đen.`
+                });
+              });
+            } else {
+              apiSignals.push({
+                severity: 'safe',
+                title: '[Safe Browsing] Không nằm trong danh sách đen',
+                detail: 'Google Safe Browsing chưa ghi nhận báo cáo độc hại cho URL này.'
+              });
+            }
+          } catch (err) {
+            errors.push(err.message);
+          }
+        }
+
+        if (apiConfig.geminiKey.trim()) {
+          try {
+            const aiRes = await analyzeWithGemini(mode, inputObj, apiConfig.geminiKey.trim());
+            if (token !== activeRequestToken) return;
+            if (aiRes) {
+              sourcesUsed.push('Gemini AI');
+              combinedScore = Math.round(localRes.score * 0.35 + aiRes.score * 0.65);
+              if (apiSignals.some(s => s.severity === 'high')) {
+                combinedScore = Math.max(combinedScore, 95);
+              }
+              aiRes.signals.forEach(s => {
+                apiSignals.push({
+                  severity: ['high', 'medium', 'low', 'safe'].includes(s.severity) ? s.severity : 'medium',
+                  title: `[Gemini AI] ${s.title || 'Đánh giá AI'}`,
+                  detail: s.detail || ''
+                });
+              });
+            }
+          } catch (err) {
+            errors.push(err.message);
+          }
+        }
+
+        if (token !== activeRequestToken) return;
+        setApiBars(false, errors.length > 0 ? errors.join(' | ') : '');
+
+        if (apiSignals.length > 0) {
+          const mergedSignals = [...apiSignals, ...localRes.signals];
+          if (mode === 'email') {
+            showResult('email', combinedScore, mergedSignals, {
+              analyzedUrls: localRes.analyzedUrls,
+              matchedTerms: localRes.matchedTerms,
+              bodyText: inputObj.body
+            });
+          } else {
+            showResult('url', combinedScore, mergedSignals, localRes);
+          }
+          resultTypeTag.textContent = `${mode === 'email' ? 'Email' : 'URL'} • ${sourcesUsed.join(' + ')}`;
+          if (historyItems.length > 0) {
+            historyItems[0].score = combinedScore;
+            saveHistory();
+            renderHistoryAndStats();
+          }
+        }
+      }
+
+      function runEmailCheck() {
+        const sender = emailSenderInput.value;
+        const subject = emailSubjectInput.value;
+        const body = emailBodyInput.value;
+        if (!sender.trim() && !subject.trim() && !body.trim()) {
+          showToast('Vui lòng nhập nội dung hoặc tiêu đề email.');
+          return;
+        }
+        const token = ++activeRequestToken;
+        const res = analyzeEmail(sender, subject, body);
+        showResult('email', res.score, res.signals, {
+          analyzedUrls: res.analyzedUrls,
+          matchedTerms: res.matchedTerms,
+          bodyText: body
+        });
+        addHistoryItem({
+          mode: 'email',
+          score: res.score,
+          preview: subject.trim() || body.trim().slice(0, 60),
+          payload: { sender, subject, body },
+          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+        });
+        const urlsToCheck = (res.analyzedUrls || []).map(u => u.raw);
+        enrichWithApis(token, 'email', res, { sender, subject, body }, urlsToCheck);
+      }
+
+      function runUrlCheck() {
+        const raw = urlInput.value.trim();
+        if (!raw) {
+          showToast('Vui lòng nhập đường dẫn URL cần kiểm tra.');
+          return;
+        }
+        const token = ++activeRequestToken;
+        const res = analyzeUrl(raw);
+        showResult('url', res.score, res.signals, res);
+        addHistoryItem({
+          mode: 'url',
+          score: res.score,
+          preview: raw,
+          payload: { url: raw },
+          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+        });
+        enrichWithApis(token, 'url', res, { url: raw }, [raw]);
+      }
+
+      document.getElementById('btn-analyze-email').addEventListener('click', runEmailCheck);
+      document.getElementById('btn-analyze-url').addEventListener('click', runUrlCheck);
+
+      urlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          runUrlCheck();
+        }
+      });
+
+      document.getElementById('btn-clear-email').addEventListener('click', () => {
+        emailSenderInput.value = '';
+        emailSubjectInput.value = '';
+        emailBodyInput.value = '';
+        emailCharCount.textContent = '0 ký tự';
+      });
+
+      document.getElementById('btn-clear-url').addEventListener('click', () => {
+        urlInput.value = '';
+      });
+
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        emailSenderInput.value = '';
+        emailSubjectInput.value = '';
+        emailBodyInput.value = '';
+        emailCharCount.textContent = '0 ký tự';
+        urlInput.value = '';
+        resultCard.classList.add('hidden');
+        resultEmpty.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-clear-history').addEventListener('click', () => {
+        historyItems = [];
+        saveHistory();
+        renderHistoryAndStats();
+        showToast('Đã xóa lịch sử kiểm tra.');
+      });
+
+      document.getElementById('btn-copy-url').addEventListener('click', () => {
+        if (!lastAnalyzedUrl) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(lastAnalyzedUrl).then(() => {
+            showToast('Đã sao chép URL vào bộ nhớ tạm.');
+          }).catch(() => fallbackCopy(lastAnalyzedUrl));
+        } else {
+          fallbackCopy(lastAnalyzedUrl);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Đã sao chép URL vào bộ nhớ tạm.');
+        } catch (e) {
+          showToast('Không thể sao chép tự động.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      document.getElementById('btn-export-history').addEventListener('click', () => {
+        if (historyItems.length === 0) {
+          showToast('Chưa có dữ liệu lịch sử để xuất.');
+          return;
+        }
+        const blob = new Blob([JSON.stringify(historyItems, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'phishguard-history.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(a.href);
+        showToast('Đã tải xuống báo cáo JSON.');
+      });
+
+      historyList.addEventListener('click', (e) => {
+        const row = e.target.closest('.history-row');
+        if (!row) return;
+        const idx = Number(row.dataset.historyIdx);
+        const item = historyItems[idx];
+        if (!item) return;
+
+        if (item.mode === 'email') {
+          switchMode('email');
+          emailSenderInput.value = item.payload.sender || '';
+          emailSubjectInput.value = item.payload.subject || '';
+          emailBodyInput.value = item.payload.body || '';
+          emailCharCount.textContent = `${emailBodyInput.value.length} ký tự`;
+          const res = analyzeEmail(emailSenderInput.value, emailSubjectInput.value, emailBodyInput.value);
+          showResult('email', res.score, res.signals, {
+            analyzedUrls: res.analyzedUrls,
+            matchedTerms: res.matchedTerms,
+            bodyText: emailBodyInput.value
+          });
+        } else {
+          switchMode('url');
+          urlInput.value = item.payload.url || '';
+          const res = analyzeUrl(urlInput.value);
+          showResult('url', res.score, res.signals, res);
+        }
+      });
+
+      // API Settings Modal Listeners
+      const apiModal = document.getElementById('api-modal');
+      const inputGeminiKey = document.getElementById('input-gemini-key');
+      const inputSafeBrowsingKey = document.getElementById('input-safebrowsing-key');
+      const toggleUseApi = document.getElementById('toggle-use-api');
+
+      function openApiModal() {
+        inputGeminiKey.value = apiConfig.geminiKey || '';
+        inputSafeBrowsingKey.value = apiConfig.safeBrowsingKey || '';
+        toggleUseApi.checked = apiConfig.useApi !== false;
+        apiModal.classList.remove('hidden');
+        apiModal.classList.add('flex');
+      }
+
+      function closeApiModal() {
+        apiModal.classList.add('hidden');
+        apiModal.classList.remove('flex');
+      }
+
+      document.getElementById('btn-api-settings').addEventListener('click', openApiModal);
+      document.getElementById('btn-close-modal').addEventListener('click', closeApiModal);
+      document.getElementById('btn-cancel-modal').addEventListener('click', closeApiModal);
+      apiModal.addEventListener('click', (e) => {
+        if (e.target === apiModal) closeApiModal();
+      });
+
+      document.getElementById('btn-save-api-keys').addEventListener('click', () => {
+        saveApiConfig({
+          geminiKey: inputGeminiKey.value.trim(),
+          safeBrowsingKey: inputSafeBrowsingKey.value.trim(),
+          useApi: toggleUseApi.checked
+        });
+        closeApiModal();
+        showToast(hasActiveApiKey() ? 'Đã lưu cấu hình API.' : 'Đã lưu (đang dùng chế độ cục bộ).');
+      });
+
+      document.getElementById('btn-clear-api-keys').addEventListener('click', () => {
+        inputGeminiKey.value = '';
+        inputSafeBrowsingKey.value = '';
+        saveApiConfig({ geminiKey: '', safeBrowsingKey: '', useApi: true });
+        closeApiModal();
+        showToast('Đã xóa tất cả API key.');
+      });
+
+      // Initialize
+      updateApiStatusBadge();
+      renderHistoryAndStats();
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
